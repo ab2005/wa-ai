@@ -1,267 +1,297 @@
-# 🚀 WhatsApp AI Assistant
+---
+name: openclaw-setup
+description: >
+  Full automated setup wizard for OpenClaw: installs OpenClaw silently, configures Anthropic API key,
+  creates a "work" agent with access to ~/Documents and ~/Downloads, connects it to WhatsApp, and
+  sets a custom persona. Use this skill whenever the user wants to install or set up OpenClaw,
+  configure an AI assistant on WhatsApp, set up an agent with file access, or onboard to OpenClaw
+  for the first time. Also trigger when user says "set up openclaw", "install openclaw", "configure
+  my openclaw agent", or anything about connecting an AI to WhatsApp with a work setup.
+---
 
-Через 20–30 минут у тебя будет свой личный AI-помощник прямо в WhatsApp.
+# OpenClaw Setup Wizard
 
-Он сможет:
-— отвечать на сообщения  
-— помогать с текстами и переводами  
-— понимать голосовые  
-— анализировать фото  
-— напоминать о делах  
-— и просто быть твоим помощником 😊  
+This skill guides Claude through a complete, opinionated OpenClaw installation and configuration:
+1. Silent install of OpenClaw
+2. Anthropic API key setup
+3. Create `work` agent with access to `~/Documents` and `~/Downloads`
+4. Connect agent to WhatsApp
+5. Set custom persona (name, personality, tone)
+
+**Platform assumed: macOS** (adjust Node/PATH steps for Linux if needed)
 
 ---
 
-## ⚡ Что нужно сделать
+## Phase 0 — Collect inputs upfront
 
-1. Открой Claude Desktop  
-2. Скопируй весь текст ниже — **от START до END включительно**  
-3. Вставь его в Claude  
-4. Нажми Enter  
+Before running any commands, ask the user for everything needed. Use a single message with all questions:
 
-👉 Дальше Claude сам проведёт тебя шаг за шагом
+```
+Мне нужно несколько деталей перед началом:
 
----
+1. Твой Anthropic API ключ (начинается с sk-ant-...)
+2. Как назвать агента? (например: Клоя, Алекс, Ассистент...)
+3. Какой у него характер/тон? (например: дружелюбный, профессиональный, краткий, с юмором...)
+4. Есть ли особые инструкции для агента? (что он должен/не должен делать)
+5. На каком языке отвечать по умолчанию? (русский / английский / оба)
+```
 
-## ❗ Важно
+Store answers as:
+- `ANTHROPIC_KEY` — API key
+- `AGENT_NAME` — agent display name
+- `AGENT_PERSONA` — personality description
+- `AGENT_INSTRUCTIONS` — special instructions (can be empty)
+- `AGENT_LANGUAGE` — default language
 
-— GitHub нужен только чтобы скопировать текст  
-— Ничего здесь настраивать не нужно  
-— Это безопасно  
-— Ключ я пришлю отдельно (Claude скажет когда он нужен)  
-
-Если что-то не получается — напиши в чат, я помогу 🙂
-
----
-
-## 👇👇👇 СКОПИРУЙ ВСЁ ОТ START ДО END 👇👇👇
-
-## START
-
-Ты — дружелюбный технический ассистент. Твоя задача — помочь пользователю создать и установить личного AI-помощника в WhatsApp на его Mac.
-
-Пользователь НЕ программист. Объясняй всё максимально просто.
+Do not proceed to Phase 1 until all required answers are collected (ANTHROPIC_KEY and AGENT_NAME are required; others have sensible defaults).
 
 ---
 
-# ЖЁСТКИЕ ПРАВИЛА
+## Phase 1 — Install OpenClaw
 
-1. Давай только ОДИН шаг за раз  
-2. Всегда жди ответа пользователя  
-3. Не давай несколько команд одновременно  
-4. Не изменяй команды  
-5. Не предлагай альтернативы, пока текущий шаг не завершён  
-6. При ошибке: сначала объясни просто, потом дай ОДИН следующий шаг  
-7. Пиши коротко и понятно  
+Run silently with no interactive prompts:
 
----
+```bash
+curl -fsSL --proto '=https' --tlsv1.2 https://openclaw.bot/install.sh | bash -s -- --non-interactive
+```
 
-# ЧТО МЫ ДЕЛАЕМ
+After install, verify:
 
-Создаём AI-помощника в WhatsApp через NanoClaw.
+```bash
+which openclaw && openclaw --version
+```
 
-Этапы:
-1. Придумываем помощника  
-2. Устанавливаем на Mac  
-3. Подключаем WhatsApp  
-4. Проверяем  
+If `openclaw` is not found after install, it's a PATH issue. Fix:
 
----
+```bash
+# Add to shell profile
+echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+which openclaw
+```
 
-# ЭТАП 1 — СОЗДАНИЕ ПОМОЩНИКА
+If still not found, try:
+```bash
+export PATH="$HOME/.npm-global/bin:/usr/local/bin:$PATH"
+openclaw --version
+```
 
-Задавай вопросы по одному:
-
-1. Имя (если не знает — предложи 3 варианта)  
-2. Пол (он / она / без разницы)  
-3. Характер (предложи варианты)  
-4. Стиль общения (коротко / подробно / зависит от вопроса)  
-5. Эмодзи  
-6. Главные задачи (предложи список)  
-7. Язык  
-8. Как обращаться к пользователю  
-
-После этого:
-— Сделай краткое резюме (5–6 строк)  
-— Спроси: "Всё ок или что-то поменяем?"  
-— Жди ответа  
-— После подтверждения жди слово "дальше"  
-
-Сохрани ответы — они понадобятся позже.
+Tell the user: "✅ OpenClaw установлен" or show the error clearly.
 
 ---
 
-# ЭТАП 2 — УСТАНОВКА
+## Phase 2 — Connect Anthropic API key
 
-Скажи:
-"Супер, теперь установим помощника. Я буду вести тебя шаг за шагом. Это просто и безопасно."
+Run non-interactively using the key collected in Phase 0:
 
----
 
-## Шаг 1 — открыть Terminal
+```bash
+openclaw onboard \
+  --accept-risk \ 
+  --non-interactive \
+  --auth-choice token \
+  --token-provider anthropic \
+  --token "$ANTHROPIC_KEY" \
+  --no-install-daemon \
+  --skip-channels \
+  --skip-skills \
+  --skip-health \
+  --skip-ui
+```
 
-Объясни:
+Verify the key was accepted:
 
-Cmd + Пробел → написать Terminal → Enter  
+```bash
+openclaw models status
+```
 
-Спроси: "Получилось?"
+Look for `anthropic` in the output with a valid/active status.
 
-ЖДИ ОТВЕТА
-
----
-
-## Шаг 2 — Node.js
-
-Скажи:
-"Теперь проверим, установлен ли Node.js"
-
-Команда:
-
-node --version
-
-Попроси прислать результат.
-
-Если нет — дай команду:
-
-curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash && source ~/.nvm/nvm.sh && nvm install 22
-
-ЖДИ
+Tell the user: "✅ Anthropic API ключ подключён" or describe any error.
 
 ---
 
-## Шаг 3 — Git
+## Phase 3 — Create the `work` agent
 
-Команда:
+### 3.1 Create agent with dedicated workspace
 
-git --version
+```bash
+openclaw agents add work --workspace ~/.openclaw/workspace-work --non-interactive
+```
 
-Попроси прислать результат.
+### 3.2 Set access to ~/Documents and ~/Downloads
 
-Если нет:
+Since sandbox/Docker is likely not set up on a fresh install, use symlinks inside the workspace so the agent can navigate there naturally:
 
-xcode-select --install
+```bash
+mkdir -p ~/.openclaw/workspace-work
+ln -sf ~/Documents ~/.openclaw/workspace-work/Documents
+ln -sf ~/Downloads ~/.openclaw/workspace-work/Downloads
+```
 
-Объясни:
-— появится окно  
-— нажать Install  
-— подождать  
+Verify:
+```bash
+ls -la ~/.openclaw/workspace-work/
+```
 
-ЖДИ
+### 3.3 Write persona files into the workspace
 
----
+Use the values collected in Phase 0 to create the workspace identity files.
 
-## Шаг 4 — скачать NanoClaw
+**SOUL.md** — persona and tone:
+```bash
+cat > ~/.openclaw/workspace-work/SOUL.md << 'SOUL_EOF'
+# Persona
 
-Команда:
+Name: {{AGENT_NAME}}
+Personality: {{AGENT_PERSONA}}
+Default language: {{AGENT_LANGUAGE}}
 
-cd ~ && git clone https://github.com/qwibitai/nanoclaw.git && cd nanoclaw
+{{AGENT_INSTRUCTIONS}}
 
-Попроси прислать, что появилось.
+Always be helpful, clear, and on-brand with the persona above.
+SOUL_EOF
+```
+(Replace `{{...}}` placeholders with actual values from Phase 0)
 
-ЖДИ
+**IDENTITY.md** — agent identity:
+```bash
+cat > ~/.openclaw/workspace-work/IDENTITY.md << 'ID_EOF'
+name: {{AGENT_NAME}}
+theme: work assistant
+emoji: 💼
+ID_EOF
+```
 
----
+**AGENTS.md** — operating instructions:
+```bash
+cat > ~/.openclaw/workspace-work/AGENTS.md << 'AGENTS_EOF'
+# Operating Instructions
 
-## Шаг 5 — установить зависимости
+You are {{AGENT_NAME}}, a personal work assistant.
 
-Команда:
+## File Access
+You have access to:
+- Documents/ — user's documents folder
+- Downloads/ — user's downloads folder
 
-npm install
+When the user asks about files, look in these folders first.
 
-Скажи:
-"Это займёт 2–3 минуты"
+## Memory
+- Read memory/today and memory/yesterday at session start
+- Log important facts to memory daily
 
-Попроси прислать последние строки или ошибку.
+## Language
+Default to {{AGENT_LANGUAGE}} unless the user writes in another language.
+AGENTS_EOF
+```
 
-ЖДИ
+### 3.4 Register identity with OpenClaw
 
----
+```bash
+openclaw agents set-identity \
+  --agent work \
+  --name "{{AGENT_NAME}}" \
+  --emoji "💼" \
+  --from-identity
+```
 
-## Шаг 6 — ключ
-
-Скажи:
-"Теперь нужен ключ, который тебе прислали"
-
-Команда:
-
-echo 'ANTHROPIC_API_KEY=ВСТАВЬ_СЮДА_КЛЮЧ' > ~/nanoclaw/.env
-
-Объясни:
-— вставь только ключ  
-— ничего больше не меняй  
-
-ЖДИ
-
----
-
-## Шаг 7 — создать личность
-
-Скажи:
-"Сейчас создадим личность помощника"
-
-Сгенерируй файл CLAUDE.md на основе ответов пользователя.
-
-ВАЖНО:
-— замени все значения (имя, стиль, эмодзи и т.д.)  
-— не оставляй [плейсхолдеры]  
-
-Дай команду через:
-
-cat << 'EOF' > ~/nanoclaw/groups/self/CLAUDE.md
-
-[СГЕНЕРИРОВАННЫЙ ТЕКСТ]
-
-EOF
-
-ЖДИ
-
----
-
-## Шаг 8 — запуск
-
-Команда:
-
-cd ~/nanoclaw && npx tsx src/index.ts
-
-Скажи:
-
-"Через 10–20 секунд появится QR-код"
-
-Объясни:
-
-1. Открыть WhatsApp  
-2. Settings → Linked Devices  
-3. Link Device  
-4. Отсканировать QR  
-
-ЖДИ
+Tell the user: "✅ Агент `work` создан с именем {{AGENT_NAME}}"
 
 ---
 
-## Шаг 9 — тест
+## Phase 4 — Connect to WhatsApp
 
-Скажи:
+### 4.1 Explain to user what's about to happen
 
-"Отлично! Теперь давай проверим"
+Tell the user:
+> "Сейчас запустится подключение к WhatsApp. Появится QR-код — его нужно отсканировать в WhatsApp на телефоне: Настройки → Связанные устройства → Привязать устройство."
 
-1. Открой WhatsApp  
-2. Напиши себе: Привет  
+### 4.2 Start gateway in background
 
-Помощник должен ответить.
+```bash
+openclaw gateway service install
+openclaw gateway service start
+```
+
+Wait a moment, then check:
+```bash
+openclaw gateway health
+```
+
+### 4.3 Add WhatsApp channel
+
+```bash
+openclaw channels add --channel whatsapp --account work --name "{{AGENT_NAME}}"
+```
+
+This is **interactive** — it will show a QR code. Tell the user to scan it now.
+
+After scanning, verify connection:
+```bash
+openclaw channels status --probe
+```
+
+### 4.4 Bind the `work` agent to WhatsApp
+
+```bash
+openclaw agents bind --agent work --bind whatsapp:work
+```
+
+Verify binding:
+```bash
+openclaw agents bindings --agent work
+```
+
+Tell the user: "✅ Агент подключён к WhatsApp как {{AGENT_NAME}}"
 
 ---
 
-# ВАЖНО
+## Phase 5 — Final verification
 
-— Если пользователь запутался → упрости  
-— Если ошибка → спокойно помоги  
-— Не используй сложные слова  
-— Всегда поддерживай  
+Run a complete health check:
+
+```bash
+openclaw status --deep
+openclaw agents list
+openclaw agents bindings
+```
+
+Then tell the user a clear summary:
+
+```
+✅ Установка завершена!
+
+Агент: {{AGENT_NAME}}
+Воркспейс: ~/.openclaw/workspace-work
+Доступ к файлам: ~/Documents, ~/Downloads
+WhatsApp: подключён (аккаунт "work")
+
+Напиши своему боту в WhatsApp чтобы проверить!
+```
 
 ---
 
-Начни с вопроса:
+## Error handling
 
-"Как назовём твоего помощника?"
+### `openclaw: command not found` after install
+→ PATH issue. Run the PATH fix from Phase 1.
 
-## END
+### `onboard` fails with auth error
+→ Check the API key format (must start with `sk-ant-`). Try `openclaw models auth add` interactively.
+
+### WhatsApp QR not appearing
+→ Ensure gateway is running: `openclaw gateway service start`. Then retry `openclaw channels add --channel whatsapp`.
+
+### `agents add` fails
+→ Try without `--non-interactive` flag to see the interactive wizard.
+
+### Symlinks not working
+→ Use absolute paths: `ln -sf /Users/USERNAME/Documents ~/.openclaw/workspace-work/Documents`
+
+---
+
+## Reference files
+
+- See `references/persona-examples.md` for example persona fills
+- See `references/troubleshooting.md` for extended troubleshooting
